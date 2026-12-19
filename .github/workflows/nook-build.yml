@@ -1,0 +1,77 @@
+# nook soft fork CI. Upstream's own workflows are disabled in this repo (see NOOK.md).
+#   push / PR to main  -> build nookDebug, upload as artifact
+#   tag nook/<x.y.z.w>-<rev> -> build signed nookRelease, publish a GitHub release (Obtainium reads these)
+name: nook build
+
+on:
+  push:
+    branches: [main]
+    tags: ['nook/*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nook-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # upstream's release signingConfig wants these at configure time; nook never uses it
+      KEY_STORE_PASSWORD: unused
+      KEY_ALIAS: unused
+      KEY_PASSWORD: unused
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0   # nook/footprint.sh needs upstream tags in history
+
+      - uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: gradle
+
+      - name: Upstream footprint
+        run: |
+          git fetch -q https://github.com/CodeWorksCreativeHub/mLauncher.git \
+            'refs/tags/*:refs/tags/*' 'refs/heads/main:refs/remotes/upstream/main'
+          { echo '```'; nook/footprint.sh; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build nookDebug
+        if: ${{ !startsWith(github.ref, 'refs/tags/nook/') }}
+        run: ./gradlew --no-daemon :app:assembleNookDebug
+
+      - uses: actions/upload-artifact@v5
+        if: ${{ !startsWith(github.ref, 'refs/tags/nook/') }}
+        with:
+          name: nook-debug
+          path: app/build/outputs/apk/nook/debug/*.apk
+
+      - name: Build signed nookRelease
+        if: startsWith(github.ref, 'refs/tags/nook/')
+        env:
+          NOOK_KEYSTORE: ${{ runner.temp }}/nook-release.jks
+          NOOK_STORE_PASSWORD: ${{ secrets.NOOK_STORE_PASSWORD }}
+          NOOK_KEY_ALIAS: ${{ secrets.NOOK_KEY_ALIAS }}
+          NOOK_KEY_PASSWORD: ${{ secrets.NOOK_KEY_PASSWORD }}
+        run: |
+          echo "${{ secrets.NOOK_KEYSTORE_BASE64 }}" | base64 -d > "$NOOK_KEYSTORE"
+          ./gradlew --no-daemon :app:assembleNookRelease
+          rm -f "$NOOK_KEYSTORE"
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/nook/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=${GITHUB_REF_NAME}
+          apk=app/build/outputs/apk/nook/release/app-nook-release.apk
+          name="nook-launcher-${tag#nook/}.apk"
+          cp "$apk" "$name"
+          gh release create "$tag" "$name" --title "nook ${tag#nook/}" --generate-notes

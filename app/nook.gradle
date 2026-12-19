@@ -1,0 +1,60 @@
+// nook soft-fork build config.
+//
+// Applied by ONE line at the end of app/build.gradle.kts; everything nook-specific
+// in the build lives here so upstream merges never touch it. See NOOK.md.
+//
+//   ./nook/build.sh debug     -> nookDebug, debug-signed (de.nbax.nook.launcher.debug)
+//   ./nook/build.sh release   -> nookRelease, signed with the nook key
+
+def nookRev = (project.findProperty("nookRev") ?: rootProject.file("nook/REV").text.trim()) as Integer
+
+// The nook release key. Path and passwords come from the environment (CI) or
+// ~/.gradle/gradle.properties (desktop), never from the repo.
+def nookProp = { String name -> System.getenv(name) ?: project.findProperty(name) }
+def nookKeystore = nookProp("NOOK_KEYSTORE")
+
+android {
+    productFlavors {
+        create("nook") {
+            dimension = "channel"
+            applicationId = "de.nbax.nook.launcher"
+            // upstream 1.12.3.0 -> 1120300; x100 leaves room for 99 nook revisions per upstream release
+            versionCode = android.defaultConfig.versionCode * 100 + nookRev
+            versionNameSuffix = "-nook.${nookRev}"
+            resValue("string", "app_name", "nook")
+            resValue("bool", "is_play_store", "false")
+        }
+    }
+
+    if (nookKeystore) {
+        signingConfigs {
+            create("nook") {
+                storeFile = file(nookKeystore)
+                storePassword = nookProp("NOOK_STORE_PASSWORD")
+                keyAlias = nookProp("NOOK_KEY_ALIAS")
+                keyPassword = nookProp("NOOK_KEY_PASSWORD")
+            }
+        }
+    }
+}
+
+// A build type's signingConfig beats a flavor's, so upstream's release buildType
+// would sign nookRelease with mLauncher's key. Override it per variant instead.
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        // upstream's debug buildType sets app_name too, and beats the flavor
+        if (variant.flavorName == "nook" && variant.buildType == "debug") {
+            // AGP classes aren't on this script's classpath; borrow the variant's classloader
+            def resValue = variant.getClass().classLoader
+                .loadClass("com.android.build.api.variant.ResValue")
+                .getConstructor(String, String).newInstance("nook debug", null)
+            variant.resValues.put(variant.makeResValueKey("string", "app_name"), resValue)
+        }
+
+        // Runs while configuring every variant, so never throw here: without the key,
+        // nookRelease just fails at packaging (upstream's dummy key) and debug still builds.
+        if (variant.flavorName == "nook" && variant.buildType == "release" && nookKeystore) {
+            variant.signingConfig.setConfig(android.signingConfigs.getByName("nook"))
+        }
+    }
+}

@@ -227,3 +227,6 @@ dependencies {
 
     testImplementation(libs.junit)
 }
+
+// nook soft fork: all nook build config lives in nook.gradle (see NOOK.md)
+apply(from = "nook.gradle")

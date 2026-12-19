@@ -1,0 +1,113 @@
+# nook launcher — soft fork of mLauncher
+
+nook launcher is [mLauncher](https://github.com/CodeWorksCreativeHub/mLauncher)
+(GPL-3.0) with the nook design and a few extra features. It is a **soft fork**:
+upstream stays the base, and we merge its releases in, so nook code has to stay
+out of upstream's way.
+
+| | |
+|---|---|
+| app ID | `de.nbax.nook.launcher` (debug: `.debug`), installs next to stock mLauncher |
+| flavor | `nook`, in upstream's `channel` dimension |
+| version | upstream versionCode × 100 + `nook/REV` → `1.12.3 Build 0-nook.1` = `112030001` |
+| remotes | `origin` = nookware/nook-launcher, `upstream` = mLauncher (push disabled) |
+
+## The rules
+
+1. **Upstream files get hooks, not features.** Nook code lives in paths nook owns.
+   An upstream file only gets the smallest possible hook (a line or a call) that
+   points into nook code. Every hook is listed under *Hooks* below.
+2. **Paths nook owns** (never conflict on merge):
+   `NOOK.md`, `nook/`, `app/nook.gradle`, `app/src/nook/`, `.github/workflows/nook-*`,
+   `themes/nook-*`.
+3. **Resources come before code.** The `app/src/nook/` source set *overrides* `main`
+   resources of the same name (colors, fonts, strings, drawables, even layouts),
+   and its `AndroidManifest.xml` is merged in (permissions, services). Reach for
+   that before editing upstream files.
+4. **Data comes before resources.** mLauncher already imports themes
+   (`themes/*.mtheme`, JSON color keys) and keeps its look in prefs. The nook
+   palette ships as `themes/nook-*.mtheme` plus first-run defaults, not as edits
+   to upstream colors.
+5. **Kotlin:** new classes go in `app/src/nook/java/…/nook/`. A flavor source set
+   can't replace a `main` class, so when nook behaviour has to run inside upstream
+   code, put a no-op extension point in `main` (one hook) and register the nook
+   implementation from the nook manifest (an `androidx.startup` initializer), so
+   other flavors stay untouched.
+6. **Don't restyle by rewriting.** Settings is Compose (`SettingsComposable.kt`,
+   `style/SettingsTheme.kt`): theme it, don't rebuild its layout.
+7. **Merge upstream releases** (`x.y.z.w` tags), not every commit on `main`. If a
+   tag no longer builds (upstream pins Kotlin dev/RC builds that disappear, which
+   happened with 1.12.3.0), take upstream `main` at a commit that does.
+8. **Keep the footprint small.** `nook/footprint.sh` lists every upstream file
+   nook touches; CI prints it on every build. If it grows, find a hook instead.
+9. **Fixes that aren't nook-specific go upstream** as PRs to mLauncher, so they
+   leave our footprint.
+
+## Hooks into upstream files
+
+| file | hook | why |
+|---|---|---|
+| `app/build.gradle.kts` | `apply(from = "nook.gradle")` at the end | the nook flavor, versioning, signing, labels |
+
+## Daily commands
+
+```sh
+nook/build.sh debug --install     # build nookDebug, adb install
+nook/build.sh release --install   # signed with the nook key (same as CI → Obtainium keeps updating)
+nook/footprint.sh [--diff]        # upstream files nook touches
+nook/sync.sh [tag]                # merge an upstream release into sync/<tag>, build, show footprint
+```
+
+`nook/build.sh` passes dummy `KEY_*` values because upstream's release
+signingConfig demands them while Gradle configures, even for debug builds.
+
+Toolchain: Android SDK in `~/Android/Sdk` (platform `android-37.0`,
+build-tools 37), system JDK 25 works locally, CI uses Temurin 21.
+
+## Syncing with upstream
+
+```sh
+nook/sync.sh                      # newest release tag, or: nook/sync.sh 1.13.0.0
+# conflicts → resolve (keep the hook, take upstream's side for everything else), commit
+nook/build.sh debug --install     # try it on the phone
+git switch main && git merge --ff-only sync/<tag> && git push
+```
+
+The nook revision starts over at 1 on every upstream version (`nook/REV`).
+Never push upstream's tags to `origin` (`git push --tags`); our tags are `nook/…`.
+
+## Releases
+
+Bump `nook/REV` for a nook-only release, commit, then:
+
+```sh
+git tag nook/1.12.3.0-1 && git push origin nook/1.12.3.0-1
+```
+
+CI (`.github/workflows/nook-build.yml`) builds the signed release and publishes
+`nook-launcher-<version>.apk` as a GitHub release. Obtainium on the phone tracks
+`github.com/nookware/nook-launcher` releases.
+
+## Signing
+
+The nook release key is **not** in the repo:
+
+- desktop: `~/.local/share/nook-launcher/nook-release.jks`; path and passwords in
+  `~/.gradle/gradle.properties` (`NOOK_KEYSTORE`, `NOOK_STORE_PASSWORD`,
+  `NOOK_KEY_ALIAS`, `NOOK_KEY_PASSWORD`)
+- CI: repo secrets `NOOK_KEYSTORE_BASE64`, `NOOK_STORE_PASSWORD`,
+  `NOOK_KEY_ALIAS`, `NOOK_KEY_PASSWORD`
+- certificate SHA-256 `b0e1dd75d1b689c8f0dd8de1fa6281d765d83c2fc72dcc2267ffe29cef5da985`
+
+**Losing this key means the phone can't update without uninstalling (and losing
+launcher settings). Keep a backup.**
+
+## GitHub Actions
+
+Upstream's workflows (release, nightly, issue bots…) must never run here. They
+are disabled one by one in the repo's Actions settings; only `nook build` is
+enabled. Check again after an upstream sync adds a new workflow:
+
+```sh
+gh workflow list --all -R nookware/nook-launcher
+```
