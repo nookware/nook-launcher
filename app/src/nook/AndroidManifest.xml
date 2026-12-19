@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into upstream's manifest for the nook flavor only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Runs after upstream's MlauncherInitProvider (initOrder 100: higher runs first). -->
+        <provider
+            android:name=".nook.NookInitProvider"
+            android:authorities="${applicationId}.nook.init"
+            android:exported="false"
+            android:initOrder="50" />
+    </application>
+</manifest>

@@ -48,6 +48,30 @@ out of upstream's way.
 | file | hook | why |
 |---|---|---|
 | `app/build.gradle.kts` | `apply(from = "nook.gradle")` at the end | the nook flavor, versioning, signing, labels |
+| `app/src/main/java/…/style/Color.kt` | 5 dark-mode color constants set to Ramen | Compose settings colors are Kotlin constants no resource can override; on a conflict, take upstream's file and re-set the 5 values (they're marked `// nook:`) |
+
+## Theme
+
+The palette's source of truth is the desktop's: `~/proj/kde-rice/palettes/*.json`.
+
+```sh
+nook/gen-theme.py      # after a palette change; commit what it writes
+```
+
+It writes (generated, don't edit by hand):
+- `app/src/nook/res/values{,-night}/colors.xml`: every upstream color name mapped to
+  a Ramen role, plus `nook_*` names for nook code. `values-night` too, because
+  upstream's `values-night` would otherwise win in dark mode.
+- `app/src/nook/assets/themes/nook-{ramen,cocoa}.mtheme` and `themes/nook-*.mtheme`:
+  mLauncher theme files (Settings → theme import works in any mLauncher).
+
+On first run `nook/NookTheme.kt` (started by `NookInitProvider`, registered in the
+nook manifest only) applies the Ramen `.mtheme` via upstream's `Prefs.loadFromTheme`,
+copies Geist SemiBold into upstream's "Custom" font slot, forces dark mode and sets
+the dot-grid wallpaper (home screen only). After that they're ordinary settings.
+Bump `THEME_VERSION` to re-apply on existing installs (overwrites color picks).
+
+Fonts: Geist (`assets/fonts`, OFL, license file next to it).
 
 ## Daily commands
 
