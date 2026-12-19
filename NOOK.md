@@ -105,7 +105,7 @@ when the phone leaves that WiFi.
 
 ```sh
 nook/build.sh debug --install     # build nookDebug, adb install
-nook/build.sh release --install   # signed with the nook key (same as CI → Obtainium keeps updating)
+nook/build.sh release --install   # signed with the nook key, same as CI releases
 nook/footprint.sh [--diff]        # upstream files nook touches
 nook/sync.sh [tag]                # merge an upstream release into sync/<tag>, build, show footprint
 ```
