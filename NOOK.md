@@ -80,8 +80,9 @@ the nook launcher design: block clock (scaled to the width), date + battery, wea
 (own Open-Meteo call: temperature, rain chance, wind, sunset; location from upstream's
 weather settings), `TODAY // AGENDA` (calendar provider, asks for permission on tap), home
 apps with category hues, the shortcut column, the handle, and `HOME // OPTIONS` on hold.
-Gestures: swipe up = drawer, down = notifications, left = camera, right = phone,
+Gestures: swipe up = drawer, down = notifications, left = camera, right = Kagi News,
 double tap = lock, hold = options.
+Shortcut column: Notes (Nextcloud Notes, else Fossify), Home Assistant, Passwords (NordPass…), Phone.
 
 It is swapped in without touching upstream code: `NookFragments` sets a FragmentFactory on
 the activity before its onCreate (registered from `NookInitProvider`), which hands out

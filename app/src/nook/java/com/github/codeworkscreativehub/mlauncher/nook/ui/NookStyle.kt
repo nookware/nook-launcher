@@ -114,6 +114,7 @@ object NookIconData {
     const val WALLPAPER = "M3 4h18v16H3z M3 16l5-5 5 5 3-3 5 5"
     const val EDIT_APPS = "M4 6h16M4 12h16M4 18h10"
     /** The drawer's search: a square lens with a handle (design). */
+    const val HOUSE = "M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6"
     const val SEARCH = "M4 4h12v12H4zM16 16l5 5"
     const val HIDE = "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M4 4l16 16"
     const val TRASH = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"

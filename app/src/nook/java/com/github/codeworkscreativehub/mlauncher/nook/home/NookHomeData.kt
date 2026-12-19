@@ -196,15 +196,19 @@ object NookCategories {
 data class NookShortcut(val name: String, val icon: String, val category: NookCategory, val intent: (Context) -> Intent?)
 
 object NookShortcuts {
+    /** Home gestures: swipe left = camera, swipe right = Kagi News. */
+    fun camera(): Intent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+    fun news(context: Context): Intent? = firstInstalled(context, "com.kagi.news")
+
     private fun firstInstalled(context: Context, vararg pkgs: String): Intent? =
         pkgs.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
 
     val defaults = listOf(
         NookShortcut("Notes", NookIconData.NOTES, NookCategory.Files) {
-            firstInstalled(it, "org.fossify.notes", "md.obsidian", "com.google.android.keep", "org.nextcloud.notes")
+            firstInstalled(it, "it.niedermann.owncloud.notes", "org.fossify.notes", "md.obsidian", "com.google.android.keep")
         },
-        NookShortcut("Camera", NookIconData.CAMERA, NookCategory.Media) {
-            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+        NookShortcut("Home Assistant", NookIconData.HOUSE, NookCategory.Dev) {
+            firstInstalled(it, "io.homeassistant.companion.android", "io.homeassistant.companion.android.minimal")
         },
         NookShortcut("Passwords", NookIconData.PASSWORDS, NookCategory.Security) {
             firstInstalled(it, "com.nordpass.android.app.password.manager", "com.x8bit.bitwarden",

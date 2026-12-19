@@ -237,8 +237,8 @@ class NookHomeFragment : Fragment(), NookHomeActions, NookDrawerActions {
                     when {
                         dy < -t && abs(dy) > abs(dx) -> openDrawer()
                         dy > t && abs(dy) > abs(dx) -> expandNotifications()
-                        dx < -80 * density && abs(dx) > abs(dy) -> openShortcutByName("Camera")
-                        dx > 80 * density && abs(dx) > abs(dy) -> openShortcutByName("Phone")
+                        dx < -80 * density && abs(dx) > abs(dy) -> start(NookShortcuts.camera(), "camera")
+                        dx > 80 * density && abs(dx) > abs(dy) -> start(NookShortcuts.news(requireContext()), "Kagi News")
                     }
                 },
             )
@@ -268,9 +268,13 @@ class NookHomeFragment : Fragment(), NookHomeActions, NookDrawerActions {
             .onFailure { AppLogger.e("NookHome", "shortcut ${sc.name} failed", it) }
     }
 
-    private fun openShortcutByName(name: String) {
-        val i = NookShortcuts.defaults.indexOfFirst { it.name == name }
-        if (i >= 0) openShortcut(i)
+    private fun start(intent: Intent?, what: String) {
+        if (intent == null) {
+            Toast.makeText(requireContext(), "$what isn't installed", Toast.LENGTH_SHORT).show()
+            return
+        }
+        runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { AppLogger.e("NookHome", "opening $what failed", it) }
     }
 
     override fun openWeather() = requireContext().openFirstWeatherApp()
