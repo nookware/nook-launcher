@@ -73,6 +73,22 @@ Bump `THEME_VERSION` to re-apply on existing installs (overwrites color picks).
 
 Fonts: Geist (`assets/fonts`, OFL, license file next to it).
 
+## Home screen
+
+`app/src/nook/java/…/nook/home/` is nook's own home screen (Compose), the "Home" board of
+the nook launcher design: block clock (scaled to the width), date + battery, weather row
+(own Open-Meteo call: temperature, rain chance, wind, sunset; location from upstream's
+weather settings), `TODAY // AGENDA` (calendar provider, asks for permission on tap), home
+apps with category hues, the shortcut column, the handle, and `HOME // OPTIONS` on hold.
+Gestures: swipe up = drawer, down = notifications, left = camera, right = phone,
+double tap = lock, hold = options.
+
+It is swapped in without touching upstream code: `NookFragments` sets a FragmentFactory on
+the activity before its onCreate (registered from `NookInitProvider`), which hands out
+`NookHomeFragment` when the nav graph asks for upstream's `HomeFragment`. Destination ids and
+actions stay upstream's; home apps, launching (incl. locked apps) and the drawer are upstream's.
+`NookDefaults` fills the six home slots on a fresh install (only if all are empty).
+
 ## Daily commands
 
 ```sh

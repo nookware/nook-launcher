@@ -13,6 +13,8 @@ class NookInitProvider : ContentProvider() {
     override fun onCreate(): Boolean {
         val context = context?.applicationContext ?: return false
         NookTheme.applyOnFirstRun(context)
+        NookDefaults.applyOnFirstRun(context)
+        (context as? android.app.Application)?.let { NookFragments.register(it) }
         return true
     }
 

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Merged into upstream's manifest for the nook flavor only. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- the home screen's TODAY // AGENDA (asked for when you tap it) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
     <application>
         <!-- Runs after upstream's MlauncherInitProvider (initOrder 100: higher runs first). -->
         <provider
