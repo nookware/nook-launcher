@@ -89,6 +89,15 @@ the activity before its onCreate (registered from `NookInitProvider`), which han
 actions stay upstream's; home apps, launching (incl. locked apps) and the drawer are upstream's.
 `NookDefaults` fills the six home slots on a fresh install (only if all are empty).
 
+The drawer (`NookDrawer.kt`) is the design's "App drawer" board, a sheet over the home instead of
+upstream's AppDrawerFragment: `APPS // SEARCH`, search focused on open, rows with category hue and
+work-profile mark, first hit highlighted and opened by ⏎ (web search when nothing matches).
+Data and behaviour stay upstream's: `MainViewModel.appList`, hidden apps (`prefs.hiddenApps`),
+locked apps (`prefs.lockedApps`, fingerprint via `launchApp`), app aliases, "auto open app"
+(single match opens; nook switches it on once). Hold a row: put on home, lock, app info, hide,
+uninstall. Letters typed on a hardware keyboard on the home open it with that letter.
+Picking an app for a home slot still uses upstream's drawer.
+
 ## Updating the phone
 
 Obtainium can't install on this phone: the work profile (Intune) sets "no installs from unknown

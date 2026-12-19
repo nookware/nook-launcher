@@ -15,6 +15,7 @@ import com.github.codeworkscreativehub.mlauncher.data.Prefs
 object NookDefaults {
     private const val KEY = "home_defaults_applied"
     private const val KEY_ORIENTATION = "portrait_lock_applied"
+    private const val KEY_AUTO_OPEN = "auto_open_applied"
 
     private val lineUp: List<List<String>> = listOf(
         listOf("com.termux", "md.obsidian", "ai.opencode.mobilecode", "com.github.android"),           // terminal / dev
@@ -33,6 +34,11 @@ object NookDefaults {
         if (!nook.getBoolean(KEY_ORIENTATION, false)) {
             Prefs(context).apply { lockOrientation = true; lockOrientationPortrait = true }
             nook.edit { putBoolean(KEY_ORIENTATION, true) }
+        }
+        // Search opens the app once only one matches (upstream's "auto open app"), once; can be turned off.
+        if (!nook.getBoolean(KEY_AUTO_OPEN, false)) {
+            Prefs(context).autoOpenApp = true
+            nook.edit { putBoolean(KEY_AUTO_OPEN, true) }
         }
         if (nook.getBoolean(KEY, false)) return
         try {

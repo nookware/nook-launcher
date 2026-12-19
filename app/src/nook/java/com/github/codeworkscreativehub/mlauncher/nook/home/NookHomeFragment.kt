@@ -1,6 +1,15 @@
 package com.github.codeworkscreativehub.mlauncher.nook.home
 
 import android.Manifest
+import android.app.SearchManager
+import android.content.pm.ApplicationInfo
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.remember
+import androidx.core.net.toUri
+import com.github.codeworkscreativehub.mlauncher.data.AppListItem
+import com.github.codeworkscreativehub.mlauncher.helper.openAppInfo
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -11,6 +20,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Bundle
 import android.provider.CalendarContract
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -56,7 +66,7 @@ import kotlin.math.abs
  * HomeFragment by NookFragmentFactory; it reuses upstream's prefs (home apps, weather location),
  * view model (launching, biometric-locked apps) and app drawer.
  */
-class NookHomeFragment : Fragment(), NookHomeActions {
+class NookHomeFragment : Fragment(), NookHomeActions, NookDrawerActions {
 
     private lateinit var prefs: Prefs
     private lateinit var viewModel: MainViewModel
@@ -69,6 +79,10 @@ class NookHomeFragment : Fragment(), NookHomeActions {
     private var optionsOpen by mutableStateOf(false)
     private var editing by mutableStateOf(false)
     private var appsVersion by mutableIntStateOf(0)   // bump to re-read the home apps
+    private var drawerOpen by mutableStateOf(false)
+    private var drawerSeed = ""   // a letter typed on the home screen starts the search
+    private var allApps by mutableStateOf<List<AppListItem>>(emptyList())
+    private var drawerVersion by mutableIntStateOf(0)  // bump after hide / lock
 
     private val calendarPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         agendaAllowed = ok
@@ -88,9 +102,21 @@ class NookHomeFragment : Fragment(), NookHomeActions {
         viewModel = ViewModelProvider(requireActivity())[MainViewModel::class.java]
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            // Hardware keys typed on the home screen open the nook drawer with that letter, before
+            // upstream's MainActivity.onKeyDown would open its own drawer for them.
+            isFocusableInTouchMode = true
+            setOnKeyListener { _, keyCode, event ->
+                val ch = event.unicodeChar.toChar()
+                if (event.action != KeyEvent.ACTION_DOWN || drawerOpen || !ch.isLetterOrDigit()) return@setOnKeyListener false
+                openDrawer(ch.toString()); true
+            }
             setContent {
                 val c = nookColors()
-                NookHome(state(c), c, this@NookHomeFragment, gestures())
+                Box {
+                    NookHome(state(c), c, this@NookHomeFragment, gestures())
+                    val rows = remember(allApps, drawerVersion) { drawerApps() }
+                    NookDrawer(drawerOpen, drawerSeed, rows, remember(drawerOpen) { prefs.autoOpenApp }, c, this@NookHomeFragment)
+                }
             }
         }
     }
@@ -99,10 +125,13 @@ class NookHomeFragment : Fragment(), NookHomeActions {
         // back closes the options sheet / edit mode; on a bare home screen it does nothing
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                drawerOpen = false
                 optionsOpen = false
                 editing = false
             }
         })
+        viewModel.appList.observe(viewLifecycleOwner) { allApps = it.orEmpty() }
+        viewModel.getAppList(includeHiddenApps = true, includeRecentApps = false)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 appsVersion++
@@ -118,6 +147,11 @@ class NookHomeFragment : Fragment(), NookHomeActions {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (!drawerOpen) view?.requestFocus()   // so typed letters reach the key listener
+    }
+
     override fun onStart() {
         super.onStart()
         val sticky = requireContext().registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -125,6 +159,7 @@ class NookHomeFragment : Fragment(), NookHomeActions {
     }
 
     override fun onStop() {
+        drawerOpen = false
         super.onStop()
         runCatching { requireContext().unregisterReceiver(batteryReceiver) }
         optionsOpen = false
@@ -251,10 +286,105 @@ class NookHomeFragment : Fragment(), NookHomeActions {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
-    override fun openDrawer() {
+    override fun openDrawer() = openDrawer("")
+
+    private fun openDrawer(seed: String) {
+        drawerSeed = seed
         optionsOpen = false
-        showAppList(AppDrawerFlag.LaunchApp)
+        editing = false
+        viewModel.getAppList(includeHiddenApps = true, includeRecentApps = false)
+        drawerOpen = true
     }
+
+    // ── drawer ──
+
+    private fun keyOf(app: AppListItem) = "${app.activityPackage}|${app.activityClass}|${app.user.hashCode()}"
+    private fun itemOf(app: DrawerApp) = allApps.firstOrNull { keyOf(it) == app.key }
+
+    /** Upstream's app list → drawer rows: hidden apps out, one row per activity and profile, A → Z. */
+    private fun drawerApps(): List<DrawerApp> {
+        val ctx = context ?: return emptyList()
+        val hidden = prefs.hiddenApps
+        val locked = prefs.lockedApps
+        val me = requireContext().packageName
+        return allApps.asSequence()
+            .filter { it.activityPackage != me }
+            .filterNot { a ->
+                listOf(a.activityPackage, keyOf(a), "${a.activityPackage}|${a.user.hashCode()}").any { it in hidden }
+            }
+            .distinctBy { keyOf(it) }
+            .map { a ->
+                val work = a.profileType != "SYSTEM"
+                DrawerApp(
+                    key = keyOf(a),
+                    name = prefs.getAppAlias(a.activityPackage).ifEmpty { a.activityLabel },
+                    category = NookCategories.of(ctx, a.activityPackage),
+                    work = work,
+                    locked = a.settingsKey in locked,
+                    canUninstall = !work && !a.isShortcut && !isSystemApp(a.activityPackage),
+                )
+            }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            .toList()
+    }
+
+    private fun isSystemApp(pkg: String) = runCatching {
+        requireContext().packageManager.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0
+    }.getOrDefault(true)
+
+    override fun launch(app: DrawerApp) {
+        val item = itemOf(app) ?: return
+        viewModel.launchApp(item, this)
+        drawerOpen = false
+    }
+
+    override fun webSearch(query: String) {
+        val q = query.trim().ifEmpty { return }
+        val search = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q)
+        val browse = Intent(Intent.ACTION_VIEW, "https://duckduckgo.com/?q=${Uri.encode(q)}".toUri())
+        runCatching { startActivity(search) }.recoverCatching { startActivity(browse) }
+            .onFailure { AppLogger.e("NookDrawer", "web search failed", it) }
+        drawerOpen = false
+    }
+
+    override fun appInfo(app: DrawerApp) {
+        val item = itemOf(app) ?: return
+        openAppInfo(requireContext(), item.user, item.activityPackage)
+    }
+
+    override fun toggleLock(app: DrawerApp) {
+        val item = itemOf(app) ?: return
+        val set = prefs.lockedApps.toMutableSet()
+        if (!set.remove(item.settingsKey)) set.add(item.settingsKey)
+        prefs.lockedApps = set
+        drawerVersion++
+    }
+
+    override fun hide(app: DrawerApp) {
+        prefs.hiddenApps = prefs.hiddenApps.toMutableSet().apply { add(app.key) }
+        drawerVersion++
+    }
+
+    override fun uninstall(app: DrawerApp) {
+        val item = itemOf(app) ?: return
+        runCatching { startActivity(Intent(Intent.ACTION_DELETE, "package:${item.activityPackage}".toUri())) }
+    }
+
+    override fun addToHome(app: DrawerApp) {
+        val item = itemOf(app) ?: return
+        val n = prefs.homeAppsNum
+        val free = (0 until n).firstOrNull { prefs.getHomeAppModel(it).activityPackage.isEmpty() }
+        val slot = free ?: if (n < 8) n.also { prefs.homeAppsNum = n + 1 } else null
+        if (slot == null) {
+            Toast.makeText(requireContext(), "Home is full, hold an app there to change it", Toast.LENGTH_SHORT).show()
+            return
+        }
+        prefs.setHomeAppModel(slot, item)
+        appsVersion++
+        drawerOpen = false
+    }
+
+    override fun closeDrawer() { drawerOpen = false; view?.requestFocus() }
 
     override fun openOptions() { optionsOpen = true }
     override fun closeOptions() { optionsOpen = false }
