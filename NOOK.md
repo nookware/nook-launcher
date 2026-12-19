@@ -89,6 +89,18 @@ the activity before its onCreate (registered from `NookInitProvider`), which han
 actions stay upstream's; home apps, launching (incl. locked apps) and the drawer are upstream's.
 `NookDefaults` fills the six home slots on a fresh install (only if all are empty).
 
+## Updating the phone
+
+Obtainium can't install on this phone: the work profile (Intune) sets "no installs from unknown
+sources" for the whole device. adb installs still work, so updates go through `nook/update.sh`:
+it downloads the newest `nook/*` GitHub release, refuses it unless it's signed with the nook key
+(cert SHA-256 b0e1dd75…) and newer than what's installed, then `adb install -r`.
+
+USB debugging can stay off. Turn on **Wireless debugging** (Developer options → Debugging über
+WLAN) while on home WiFi, run `nook/update.sh` (it finds the phone via mDNS), turn it off again.
+The PC is already paired (it was allowed over USB). Wireless debugging also switches itself off
+when the phone leaves that WiFi.
+
 ## Daily commands
 
 ```sh

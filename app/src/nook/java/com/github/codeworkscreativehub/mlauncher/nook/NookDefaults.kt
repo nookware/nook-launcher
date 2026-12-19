@@ -14,6 +14,7 @@ import com.github.codeworkscreativehub.mlauncher.data.Prefs
  */
 object NookDefaults {
     private const val KEY = "home_defaults_applied"
+    private const val KEY_ORIENTATION = "portrait_lock_applied"
 
     private val lineUp: List<List<String>> = listOf(
         listOf("com.termux", "md.obsidian", "ai.opencode.mobilecode", "com.github.android"),           // terminal / dev
@@ -26,6 +27,13 @@ object NookDefaults {
 
     fun applyOnFirstRun(context: Context) {
         val nook = context.getSharedPreferences("nook", Context.MODE_PRIVATE)
+        // The home is designed for portrait: switch on upstream's own "lock orientation" once.
+        // Its own key, so phones that already ran the home defaults get it too; turning it off
+        // in settings sticks.
+        if (!nook.getBoolean(KEY_ORIENTATION, false)) {
+            Prefs(context).apply { lockOrientation = true; lockOrientationPortrait = true }
+            nook.edit { putBoolean(KEY_ORIENTATION, true) }
+        }
         if (nook.getBoolean(KEY, false)) return
         try {
             val prefs = Prefs(context)
