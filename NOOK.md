@@ -95,8 +95,9 @@ The nook release key is **not** in the repo:
 - desktop: `~/.local/share/nook-launcher/nook-release.jks`; path and passwords in
   `~/.gradle/gradle.properties` (`NOOK_KEYSTORE`, `NOOK_STORE_PASSWORD`,
   `NOOK_KEY_ALIAS`, `NOOK_KEY_PASSWORD`)
-- CI: repo secrets `NOOK_KEYSTORE_BASE64`, `NOOK_STORE_PASSWORD`,
-  `NOOK_KEY_ALIAS`, `NOOK_KEY_PASSWORD`
+- CI: repo secrets `NOOK_KEYSTORE_BASE64`, `NOOK_STORE_PASSWORD`, `NOOK_KEY_PASSWORD`
+  (the alias `nook` is plain text in the workflow: as a secret, GitHub masks the word
+  "nook" in every log)
 - certificate SHA-256 `b0e1dd75d1b689c8f0dd8de1fa6281d765d83c2fc72dcc2267ffe29cef5da985`
 
 **Losing this key means the phone can't update without uninstalling (and losing

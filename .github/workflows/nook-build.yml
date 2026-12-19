@@ -58,7 +58,7 @@ jobs:
         env:
           NOOK_KEYSTORE: ${{ runner.temp }}/nook-release.jks
           NOOK_STORE_PASSWORD: ${{ secrets.NOOK_STORE_PASSWORD }}
-          NOOK_KEY_ALIAS: ${{ secrets.NOOK_KEY_ALIAS }}
+          NOOK_KEY_ALIAS: nook   # not a secret: as one, GitHub would mask "nook" in every log line
           NOOK_KEY_PASSWORD: ${{ secrets.NOOK_KEY_PASSWORD }}
         run: |
           echo "${{ secrets.NOOK_KEYSTORE_BASE64 }}" | base64 -d > "$NOOK_KEYSTORE"
