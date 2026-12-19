@@ -99,6 +99,10 @@ locked apps (`prefs.lockedApps`, fingerprint via `launchApp`), app aliases, "aut
 uninstall. Letters typed on a hardware keyboard on the home open it with that letter.
 Picking an app for a home slot still uses upstream's drawer.
 
+Upstream settings nook switches once on first run of a version that has them (each with its own
+key in the `nook` prefs, so turning them back in the launcher settings sticks): lock orientation
+(portrait), auto open app, status bar hidden.
+
 ## Updating the phone
 
 Obtainium can't install on this phone: the work profile (Intune) sets "no installs from unknown

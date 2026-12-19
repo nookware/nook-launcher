@@ -16,6 +16,7 @@ object NookDefaults {
     private const val KEY = "home_defaults_applied"
     private const val KEY_ORIENTATION = "portrait_lock_applied"
     private const val KEY_AUTO_OPEN = "auto_open_applied"
+    private const val KEY_STATUS_BAR = "status_bar_hidden_applied"
 
     private val lineUp: List<List<String>> = listOf(
         listOf("com.termux", "md.obsidian", "ai.opencode.mobilecode", "com.github.android"),           // terminal / dev
@@ -39,6 +40,11 @@ object NookDefaults {
         if (!nook.getBoolean(KEY_AUTO_OPEN, false)) {
             Prefs(context).autoOpenApp = true
             nook.edit { putBoolean(KEY_AUTO_OPEN, true) }
+        }
+        // No status bar over the launcher (upstream's setting, applied on every resume); once, can be turned back on.
+        if (!nook.getBoolean(KEY_STATUS_BAR, false)) {
+            Prefs(context).showStatusBar = false
+            nook.edit { putBoolean(KEY_STATUS_BAR, true) }
         }
         if (nook.getBoolean(KEY, false)) return
         try {
