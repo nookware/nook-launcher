@@ -284,10 +284,13 @@ class NookHomeFragment : Fragment(), NookHomeActions, NookDrawerActions {
             calendarPermission.launch(Manifest.permission.READ_CALENDAR)
             return
         }
-        val uri = CalendarContract.CONTENT_URI.buildUpon().appendPath("time").let {
-            ContentUris.appendId(it, System.currentTimeMillis()); it.build()
+        val intent = NookShortcuts.calendar(requireContext()) ?: run {
+            val uri = CalendarContract.CONTENT_URI.buildUpon().appendPath("time").let {
+                ContentUris.appendId(it, System.currentTimeMillis()); it.build()
+            }
+            Intent(Intent.ACTION_VIEW, uri)
         }
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     override fun openDrawer() = openDrawer("")

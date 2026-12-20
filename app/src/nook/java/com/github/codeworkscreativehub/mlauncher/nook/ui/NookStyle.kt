@@ -122,6 +122,7 @@ object NookIconData {
 
     // shortcut column
     const val NOTES = "M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6"
+    const val CALENDAR = "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 14h3v3H8z"
     const val CAMERA = "M3 7h4l2-3h6l2 3h4v13H3zM9 10h6v6H9z"
     const val PASSWORDS = "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2"
     const val PHONE = "M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"

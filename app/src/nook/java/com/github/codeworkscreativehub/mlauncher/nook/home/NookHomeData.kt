@@ -203,10 +203,22 @@ object NookShortcuts {
     private fun firstInstalled(context: Context, vararg pkgs: String): Intent? =
         pkgs.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
 
+    private const val GOOGLE_CALENDAR = "com.google.android.calendar"
+
+    /** The user's calendar app: known non-Google calendars first, then any app in the
+     *  calendar category that isn't Google's, and Google Calendar only as the last resort. */
+    fun calendar(context: Context): Intent? {
+        firstInstalled(context, "org.fossify.calendar", "ws.xsoh.etar", "com.simplemobiletools.calendar.pro",
+            "me.proton.android.calendar", "com.appgenix.bizcal", "org.withouthat.acalendar",
+            "com.fairphone.calendar")?.let { return it }
+        val probe = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
+        val pkgs = context.packageManager.queryIntentActivities(probe, 0).map { it.activityInfo.packageName }.distinct()
+        return pkgs.filter { it != GOOGLE_CALENDAR }.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
+            ?: firstInstalled(context, GOOGLE_CALENDAR)
+    }
+
     val defaults = listOf(
-        NookShortcut("Notes", NookIconData.NOTES, NookCategory.Files) {
-            firstInstalled(it, "it.niedermann.owncloud.notes", "org.fossify.notes", "md.obsidian", "com.google.android.keep")
-        },
+        NookShortcut("Calendar", NookIconData.CALENDAR, NookCategory.Time) { calendar(it) },
         NookShortcut("Home Assistant", NookIconData.HOUSE, NookCategory.Dev) {
             firstInstalled(it, "io.homeassistant.companion.android", "io.homeassistant.companion.android.minimal")
         },
